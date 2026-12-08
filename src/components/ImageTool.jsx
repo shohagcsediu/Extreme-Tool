@@ -37,6 +37,24 @@ const toolDetails = {
     action: "Resize image",
     tip: "The longest edge will be no larger than your chosen size. Images are not enlarged.",
   },
+  "image-rotate": {
+    title: "Rotate image",
+    description: "Rotate an image and save a PNG copy.",
+    eyebrow: "IMAGE TOOL",
+    accept: "image/*",
+    multiple: false,
+    action: "Rotate image",
+    tip: "Choose an angle and download the rotated image as a PNG.",
+  },
+  "image-watermark": {
+    title: "Add watermark",
+    description: "Add a custom text watermark to an image.",
+    eyebrow: "IMAGE TOOL",
+    accept: "image/*",
+    multiple: false,
+    action: "Add watermark",
+    tip: "Your watermark is placed in the lower-right corner of the image.",
+  },
 };
 
 function loadImage(file) {
@@ -72,6 +90,8 @@ export default function ImageTool({ toolId, onBack }) {
   const [files, setFiles] = useState([]);
   const [targetFormat, setTargetFormat] = useState("png");
   const [maxEdge, setMaxEdge] = useState("1200");
+  const [rotation, setRotation] = useState("90");
+  const [watermarkText, setWatermarkText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -140,6 +160,10 @@ export default function ImageTool({ toolId, onBack }) {
   };
 
   const convertImage = async () => {
+    if (toolId === "image-watermark" && !watermarkText.trim()) {
+      setError("Enter the watermark text first.");
+      return;
+    }
     if (
       toolId === "image-resizer" &&
       (!Number.isInteger(Number(maxEdge)) || Number(maxEdge) < 1 || Number(maxEdge) > 8192)
@@ -157,6 +181,8 @@ export default function ImageTool({ toolId, onBack }) {
       const canvas = document.createElement("canvas");
       const isCompressing = toolId === "image-compressor";
       const isResizing = toolId === "image-resizer";
+      const isRotating = toolId === "image-rotate";
+      const isWatermarking = toolId === "image-watermark";
       const requestedEdge = Number(maxEdge);
       const longestSide = Math.max(image.naturalWidth, image.naturalHeight);
       const scale = isCompressing
@@ -164,15 +190,54 @@ export default function ImageTool({ toolId, onBack }) {
         : isResizing
           ? Math.min(1, requestedEdge / longestSide)
           : 1;
-      canvas.width = Math.max(1, Math.round(image.naturalWidth * scale));
-      canvas.height = Math.max(1, Math.round(image.naturalHeight * scale));
+      const angle = isRotating ? Number(rotation) : 0;
+      const swapsDimensions = angle === 90 || angle === 270;
+      canvas.width = Math.max(
+        1,
+        Math.round((swapsDimensions ? image.naturalHeight : image.naturalWidth) * scale),
+      );
+      canvas.height = Math.max(
+        1,
+        Math.round((swapsDimensions ? image.naturalWidth : image.naturalHeight) * scale),
+      );
       const context = canvas.getContext("2d");
       if (!context) throw new Error("Could not create an image canvas.");
       if (isCompressing || (toolId === "image-converter" && targetFormat === "jpg")) {
         context.fillStyle = "#ffffff";
         context.fillRect(0, 0, canvas.width, canvas.height);
       }
-      context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      if (isRotating) {
+        context.translate(canvas.width / 2, canvas.height / 2);
+        context.rotate((angle * Math.PI) / 180);
+        context.drawImage(
+          image,
+          -(image.naturalWidth * scale) / 2,
+          -(image.naturalHeight * scale) / 2,
+          image.naturalWidth * scale,
+          image.naturalHeight * scale,
+        );
+      } else {
+        context.drawImage(image, 0, 0, canvas.width, canvas.height);
+      }
+
+      if (isWatermarking) {
+        const fontSize = Math.max(16, Math.round(Math.min(canvas.width, canvas.height) * 0.045));
+        const margin = Math.max(14, Math.round(fontSize * 0.55));
+        context.save();
+        context.font = `600 ${fontSize}px system-ui, sans-serif`;
+        context.textAlign = "right";
+        context.textBaseline = "bottom";
+        context.fillStyle = "rgba(255, 255, 255, 0.94)";
+        context.shadowColor = "rgba(0, 0, 0, 0.7)";
+        context.shadowBlur = Math.max(2, fontSize * 0.15);
+        context.fillText(
+          watermarkText.trim(),
+          canvas.width - margin,
+          canvas.height - margin,
+          Math.max(1, canvas.width - margin * 2),
+        );
+        context.restore();
+      }
 
       const mimeType = isCompressing
         ? "image/jpeg"
@@ -195,7 +260,11 @@ export default function ImageTool({ toolId, onBack }) {
           ? "Your compressed JPG is ready."
           : isResizing
             ? `Your resized PNG is ready (${canvas.width} × ${canvas.height} px).`
-            : `Your ${targetFormat.toUpperCase()} image is ready.`,
+            : isRotating
+              ? "Your rotated PNG is ready."
+              : isWatermarking
+                ? "Your watermarked PNG is ready."
+                : `Your ${targetFormat.toUpperCase()} image is ready.`,
       );
     } catch (conversionError) {
       console.error("Image conversion failed:", conversionError);
@@ -288,6 +357,32 @@ export default function ImageTool({ toolId, onBack }) {
               step="1"
               value={maxEdge}
               onChange={(event) => setMaxEdge(event.target.value)}
+            />
+          </label>
+        )}
+        {toolId === "image-rotate" && (
+          <label className="format-select">
+            <span>Rotate by</span>
+            <select
+              value={rotation}
+              onChange={(event) => setRotation(event.target.value)}
+            >
+              <option value="90">90° clockwise</option>
+              <option value="180">180°</option>
+              <option value="270">90° counterclockwise</option>
+            </select>
+          </label>
+        )}
+        {toolId === "image-watermark" && (
+          <label className="format-select watermark-input">
+            <span>Watermark text</span>
+            <input
+              className="range-input"
+              type="text"
+              value={watermarkText}
+              maxLength={80}
+              onChange={(event) => setWatermarkText(event.target.value)}
+              placeholder="Your name or brand"
             />
           </label>
         )}

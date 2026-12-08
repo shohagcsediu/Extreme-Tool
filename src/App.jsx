@@ -1,8 +1,10 @@
-import { useMemo, useState } from "react";
-import PdfToJpg from "./components/PdfToJpg";
-import PdfToText from "./components/PdfToText";
+import { lazy, Suspense, useMemo, useState } from "react";
 import ImageTool from "./components/ImageTool";
 import "./App.css";
+
+const PdfToJpg = lazy(() => import("./components/PdfToJpg"));
+const PdfToText = lazy(() => import("./components/PdfToText"));
+const PdfTools = lazy(() => import("./components/PdfTools"));
 
 const tools = [
   {
@@ -29,6 +31,31 @@ const tools = [
     category: "PDF",
     icon: "text",
     color: "orange",
+  },
+  {
+    id: "pdf-merge",
+    name: "Merge PDF",
+    description: "Combine PDFs and arrange them in your preferred order.",
+    category: "PDF",
+    icon: "merge",
+    color: "violet",
+    label: "Popular",
+  },
+  {
+    id: "pdf-split",
+    name: "Split PDF",
+    description: "Save selected page ranges as separate PDF files.",
+    category: "PDF",
+    icon: "split",
+    color: "blue",
+  },
+  {
+    id: "pdf-rotate",
+    name: "Rotate PDF",
+    description: "Rotate all pages of a PDF in one step.",
+    category: "PDF",
+    icon: "rotate",
+    color: "green",
   },
   {
     id: "image-to-pdf",
@@ -61,6 +88,22 @@ const tools = [
     category: "Image",
     icon: "resize",
     color: "green",
+  },
+  {
+    id: "image-rotate",
+    name: "Rotate image",
+    description: "Turn an image clockwise or counterclockwise.",
+    category: "Image",
+    icon: "rotate",
+    color: "blue",
+  },
+  {
+    id: "image-watermark",
+    name: "Add watermark",
+    description: "Stamp your image with a custom text watermark.",
+    category: "Image",
+    icon: "text",
+    color: "orange",
   },
 ];
 
@@ -98,6 +141,25 @@ const iconPaths = {
     <>
       <path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3" />
       <path d="M9 9h6v6H9z" />
+    </>
+  ),
+  merge: (
+    <>
+      <rect x="3.5" y="3.5" width="7" height="9" rx="1.5" />
+      <rect x="13.5" y="11.5" width="7" height="9" rx="1.5" />
+      <path d="M7 16h10m-3-3 3 3-3 3" />
+    </>
+  ),
+  split: (
+    <>
+      <path d="M4 5h6v6H4zM14 13h6v6h-6z" />
+      <path d="m10 8 4 4m-4 0 4-4M7 11v5a2 2 0 0 0 2 2h5" />
+    </>
+  ),
+  rotate: (
+    <>
+      <path d="M20 7v5h-5M4 17v-5h5" />
+      <path d="M6.1 9a6.5 6.5 0 0 1 11-2L20 12M4 12l2.9 5a6.5 6.5 0 0 0 11-2" />
     </>
   ),
 };
@@ -276,19 +338,33 @@ export default function App() {
         </a>
         <span className="topbar-note">Private by design</span>
       </header>
-      {activeTool === "pdf-to-jpg" || activeTool === "pdf-to-png" ? (
-        <PdfToJpg
-          format={activeTool === "pdf-to-png" ? "png" : "jpg"}
-          onBack={() => setActiveTool(null)}
-        />
-      ) : activeTool === "pdf-to-text" ? (
-        <PdfToText onBack={() => setActiveTool(null)} />
-      ) : (
-        <ImageTool
-          toolId={activeTool}
-          onBack={() => setActiveTool(null)}
-        />
-      )}
+      <Suspense
+        fallback={
+          <div className="tool-loading" role="status">
+            <span className="spinner" />
+            Loading tool…
+          </div>
+        }
+      >
+        {activeTool === "pdf-to-jpg" || activeTool === "pdf-to-png" ? (
+          <PdfToJpg
+            format={activeTool === "pdf-to-png" ? "png" : "jpg"}
+            onBack={() => setActiveTool(null)}
+          />
+        ) : activeTool === "pdf-to-text" ? (
+          <PdfToText onBack={() => setActiveTool(null)} />
+        ) : ["pdf-merge", "pdf-split", "pdf-rotate"].includes(activeTool) ? (
+          <PdfTools
+            toolId={activeTool}
+            onBack={() => setActiveTool(null)}
+          />
+        ) : (
+          <ImageTool
+            toolId={activeTool}
+            onBack={() => setActiveTool(null)}
+          />
+        )}
+      </Suspense>
     </main>
   );
 }
